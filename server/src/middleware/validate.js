@@ -23,7 +23,11 @@ export function validate(schemas) {
         valid[key] = result.data;
       } else {
         for (const issue of result.error.issues) {
-          details.push({ field: issue.path.join('.') || key, message: issue.message });
+          const field = issue.path.join('.') || key;
+          // One message per field is enough for a form to display; keep the first.
+          if (!details.some((d) => d.field === field)) {
+            details.push({ field, message: issue.message });
+          }
         }
       }
     }
