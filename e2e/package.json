@@ -1,0 +1,12 @@
+{
+  "name": "triage-e2e",
+  "private": true,
+  "type": "module",
+  "description": "Browser smoke test for Triage (uses the locally installed Chrome)",
+  "scripts": {
+    "test": "node smoke.mjs"
+  },
+  "devDependencies": {
+    "playwright-core": "^1.66.0"
+  }
+}
