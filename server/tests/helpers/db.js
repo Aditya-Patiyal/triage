@@ -1,0 +1,23 @@
+import mongoose from 'mongoose';
+import { MongoMemoryServer } from 'mongodb-memory-server';
+
+let mongod;
+
+/** Starts a throwaway in-memory MongoDB and connects Mongoose to it. */
+export async function connectTestDB() {
+  mongod = await MongoMemoryServer.create();
+  await mongoose.connect(mongod.getUri());
+  // Make sure unique indexes exist before tests that rely on them run.
+  await Promise.all(Object.values(mongoose.models).map((model) => model.init()));
+}
+
+/** Empties every collection between tests so each test starts clean. */
+export async function clearTestDB() {
+  const collections = Object.values(mongoose.connection.collections);
+  await Promise.all(collections.map((c) => c.deleteMany({})));
+}
+
+export async function closeTestDB() {
+  await mongoose.disconnect();
+  await mongod?.stop();
+}
