@@ -18,7 +18,10 @@ const errors = [];
 const log = (...a) => console.log('✓', ...a);
 
 const browser = await chromium.launch({ channel: 'chrome', headless: true });
-const ctx = await browser.newContext({ viewport: { width: 1280, height: 860 }, deviceScaleFactor: 2 });
+const ctx = await browser.newContext({
+  viewport: { width: 1280, height: 860 },
+  deviceScaleFactor: 2,
+});
 const page = await ctx.newPage();
 page.on('console', (m) => m.type() === 'error' && errors.push(m.text()));
 page.on('pageerror', (e) => errors.push(e.message));
@@ -81,7 +84,9 @@ try {
   await page.getByLabel('Severity').selectOption('SEV1');
   await page.getByLabel('Affected service').fill('Gateway');
   await page.getByLabel('Assignee').selectOption({ label: 'Alice Chen' });
-  await page.getByLabel('Description').fill('p95 latency at 12s for eu-west traffic since 10:20 UTC.');
+  await page
+    .getByLabel('Description')
+    .fill('p95 latency at 12s for eu-west traffic since 10:20 UTC.');
   await shot('new-incident');
   await page.getByRole('button', { name: 'Report incident' }).click();
   await page.waitForURL(/\/incidents\/[a-f0-9]{24}$/);
@@ -95,7 +100,9 @@ try {
   await page.getByRole('button', { name: 'Fix deployed, monitor' }).waitFor();
   log('status -> investigating, next actions updated');
 
-  await page.getByRole('textbox', { name: 'Add an update' }).fill('Rolled back the route table change.');
+  await page
+    .getByRole('textbox', { name: 'Add an update' })
+    .fill('Rolled back the route table change.');
   await page.getByRole('button', { name: 'Post update' }).click();
   await page.getByText('Rolled back the route table change.').waitFor();
   log('comment posted to timeline');
@@ -103,10 +110,15 @@ try {
   await page.getByRole('button', { name: 'Resolve' }).click();
   await page.getByLabel(/Postmortem summary/).fill('too short');
   await page.getByRole('button', { name: 'Resolve' }).click();
-  await page.getByText(/at least 20 characters/).first().waitFor();
+  await page
+    .getByText(/at least 20 characters/)
+    .first()
+    .waitFor();
   await page
     .getByLabel(/Postmortem summary/)
-    .fill('A route table change in eu-west sent traffic through a saturated NAT. Rolled back and added a canary check for route changes.');
+    .fill(
+      'A route table change in eu-west sent traffic through a saturated NAT. Rolled back and added a canary check for route changes.',
+    );
   await page.getByRole('button', { name: 'Resolve' }).click();
   await page.getByRole('heading', { name: 'Postmortem' }).waitFor();
   await page.getByRole('button', { name: 'Reopen' }).waitFor();
@@ -164,7 +176,13 @@ try {
   await shot('failure', { fullPage: true });
   process.exitCode = 1;
 } finally {
-  const relevant = errors.filter((e) => !/Failed to load resource: the server responded with a status of (400|401|404)/.test(e));
-  console.log(relevant.length ? `Console errors:\n  ${relevant.join('\n  ')}` : 'No unexpected console errors');
+  const relevant = errors.filter(
+    (e) => !/Failed to load resource: the server responded with a status of (400|401|404)/.test(e),
+  );
+  console.log(
+    relevant.length
+      ? `Console errors:\n  ${relevant.join('\n  ')}`
+      : 'No unexpected console errors',
+  );
   await browser.close();
 }

@@ -5,7 +5,9 @@ let mongod;
 
 /** Starts a throwaway in-memory MongoDB and connects Mongoose to it. */
 export async function connectTestDB() {
-  mongod = await MongoMemoryServer.create();
+  // Generous launch timeout: on a busy machine mongod can take >10s (the default) to start,
+  // which would fail the whole suite in beforeAll.
+  mongod = await MongoMemoryServer.create({ instance: { launchTimeout: 30_000 } });
   await mongoose.connect(mongod.getUri());
   // Make sure unique indexes exist before tests that rely on them run.
   await Promise.all(Object.values(mongoose.models).map((model) => model.init()));

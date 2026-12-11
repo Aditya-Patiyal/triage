@@ -1,0 +1,10 @@
+{
+  "name": "triage",
+  "private": true,
+  "description": "Triage: incident tracker for small dev teams (MERN)",
+  "scripts": {
+    "install:all": "npm --prefix server install && npm --prefix client install",
+    "test": "npm --prefix server test && npm --prefix client test",
+    "lint": "npm --prefix server run lint && npm --prefix client run lint"
+  }
+}
