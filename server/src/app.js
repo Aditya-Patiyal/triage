@@ -15,6 +15,8 @@ export function createApp() {
   const app = express();
 
   app.disable('x-powered-by');
+  // Behind Render/Vercel's proxy: trust the first hop so req.ip (used by the rate limiter) is the real client.
+  if (config.isProduction) app.set('trust proxy', 1);
   app.use(helmet());
   app.use(
     cors({
