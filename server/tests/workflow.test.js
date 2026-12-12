@@ -105,6 +105,23 @@ describe('PATCH /api/incidents/:id/status', () => {
     expect(reopened.body.data.resolvedAt).toBeNull();
   });
 
+  it('a resolved incident can be reopened and the reopen is recorded on the timeline', async () => {
+    await setStatus(alice, { status: 'resolved', postmortem: POSTMORTEM });
+
+    const reopened = await setStatus(bob, { status: 'open', note: 'Errors are back after the fix' });
+    expect(reopened.status).toBe(200);
+    expect(reopened.body.data.status).toBe('open');
+
+    const entries = (await timeline()).body.data;
+    expect(entries.map((e) => e.type)).toEqual(['created', 'status_change', 'status_change']);
+    expect(entries[2]).toMatchObject({
+      fromStatus: 'resolved',
+      toStatus: 'open',
+      message: 'Errors are back after the fix',
+      author: { name: 'Bob' },
+    });
+  });
+
   it('only the reporter or assignee can change status', async () => {
     const res = await setStatus(carol, { status: 'investigating' });
     expect(res.status).toBe(403);
