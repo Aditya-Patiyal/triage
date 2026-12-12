@@ -33,7 +33,7 @@
 
 - Report an incident with title, description, severity (SEV1–SEV4), affected service and optional assignee
 - Edit, reassign or unassign it (reporter or assignee); delete it (reporter only, with inline confirmation)
-- List with **filters kept in the URL** (shareable, back-button friendly): status / "active", severity, service, assigned-to-me, debounced title search, sort (newest, oldest, most severe), pagination
+- List with **filters kept in the URL** (shareable, back-button friendly): status / "active", severity, service, assigned-to-me, reported-by-me, debounced title search, sort (newest, oldest, most severe), pagination
 
 **Workflow & timeline**
 
@@ -50,7 +50,7 @@
 
 - Consistent API envelope, field-level validation errors shown under the matching form inputs
 - Loading, empty, error and 404 states; responsive down to mobile
-- 59 API tests, 28 UI tests, 17-step browser smoke test
+- 63 API tests, 28 UI tests, 17-step browser smoke test
 
 ## 3. Technologies Used
 
@@ -191,22 +191,22 @@ client → Vercel (root `client/`, env `VITE_API_URL=https://<api-host>/api`; `v
 
 All routes except `/health`, `/auth/register` and `/auth/login` need `Authorization: Bearer <token>`.
 
-| Method | Route                        | Description                                                                                                                 |
-| ------ | ---------------------------- | --------------------------------------------------------------------------------------------------------------------------- |
-| GET    | `/api/health`                | Liveness check                                                                                                              |
-| POST   | `/api/auth/register`         | Create account → `{ user, token }`                                                                                          |
-| POST   | `/api/auth/login`            | Log in → `{ user, token }`                                                                                                  |
-| GET    | `/api/auth/me`               | Current user                                                                                                                |
-| GET    | `/api/incidents`             | List. Query: `status` (incl. `active`), `severity`, `service`, `q`, `assignee` (`me` or id), `sort`, `page`, `limit` (≤ 50) |
-| POST   | `/api/incidents`             | Create                                                                                                                      |
-| GET    | `/api/incidents/:id`         | Detail + `permissions` + `allowedTransitions` for the caller                                                                |
-| PATCH  | `/api/incidents/:id`         | Edit fields (not status). Reporter/assignee                                                                                 |
-| PATCH  | `/api/incidents/:id/status`  | `{ status, note?, postmortem? }`. Enforces the workflow                                                                     |
-| DELETE | `/api/incidents/:id`         | Delete incident + timeline. Reporter only                                                                                   |
-| GET    | `/api/incidents/:id/updates` | Timeline (oldest first)                                                                                                     |
-| POST   | `/api/incidents/:id/updates` | Comment `{ message }`                                                                                                       |
-| GET    | `/api/stats`                 | Dashboard numbers                                                                                                           |
-| GET    | `/api/users`                 | Teammates (for the assignee picker)                                                                                         |
+| Method | Route                        | Description                                                                                                                                    |
+| ------ | ---------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------- |
+| GET    | `/api/health`                | Liveness check                                                                                                                                 |
+| POST   | `/api/auth/register`         | Create account → `{ user, token }`                                                                                                             |
+| POST   | `/api/auth/login`            | Log in → `{ user, token }`                                                                                                                     |
+| GET    | `/api/auth/me`               | Current user                                                                                                                                   |
+| GET    | `/api/incidents`             | List. Query: `status` (incl. `active`), `severity`, `service`, `q`, `assignee` (`me` or id), `reporter` (`me`), `sort`, `page`, `limit` (≤ 50) |
+| POST   | `/api/incidents`             | Create                                                                                                                                         |
+| GET    | `/api/incidents/:id`         | Detail + `permissions` + `allowedTransitions` for the caller                                                                                   |
+| PATCH  | `/api/incidents/:id`         | Edit fields (not status). Reporter/assignee                                                                                                    |
+| PATCH  | `/api/incidents/:id/status`  | `{ status, note?, postmortem? }`. Enforces the workflow                                                                                        |
+| DELETE | `/api/incidents/:id`         | Delete incident + timeline. Reporter only                                                                                                      |
+| GET    | `/api/incidents/:id/updates` | Timeline (oldest first)                                                                                                                        |
+| POST   | `/api/incidents/:id/updates` | Comment `{ message }`                                                                                                                          |
+| GET    | `/api/stats`                 | Dashboard numbers                                                                                                                              |
+| GET    | `/api/users`                 | Teammates (for the assignee picker)                                                                                                            |
 
 Status codes: `400` validation (with per-field `details`), `401` auth, `403` permission, `404` not found,
 `409` duplicate email / invalid transition / concurrent update, `413` body too large, `429` rate limited.
@@ -223,23 +223,42 @@ Status codes: `400` validation (with per-field `details`), `401` auth, `403` per
 
 ## 8. AI Development Experience (Code0)
 
-_TODO (Aditya): write this from [CODE0_LOG.md](./CODE0_LOG.md): how Code0 fit into your workflow, where it helped, where it was wrong and how you caught it._
+**How it was used.** Most of the app was built with Claude Code (CLI). Code0 (CodeZero AI IDE v2.3.2, Claude Opus 5.5 provider, Code-Zero agent, "asks first" mode) was then used inside VS Code for four tasks on the finished codebase: one to understand the code, one to write a test, one feature and one refactor. The prompts were drafted with Claude Code. I ran them in Code0 and approved its plans, and every change was then checked separately (full test suites, lint, build and a browser check) before it was committed. The full record, with screenshots, is in [CODE0_LOG.md](./CODE0_LOG.md).
+
+**What worked well**
+
+- **It reads before it writes.** Every task started with repository searches and file reads. For the test task it noticed that a reopen test already existed but never checked the timeline, so it added to that file instead of duplicating it.
+- **It checks its own work.** It ran the relevant test suite or the client build after each change, and checked library details instead of assuming them (for example, that Zod 4.6.7 accepts a custom message on `z.literal`).
+- **It was honest about gaps.** After the feature it said plainly that there was no test and no browser check yet, and after the refactor that no test covers `DeleteButton` directly, so passing tests don't prove the behaviour is unchanged.
+- **It found real weaknesses.** Asked only to explain the status endpoint, it pointed out that only `status` is guarded by the conditional write (an assignee change between the read and the write isn't caught) and that the timeline insert sits outside a transaction. The second was already listed under Known Limitations; the first was new.
+- **It delegated sensibly.** For both test tasks it had a "Test Writer" helper agent draft the cases, then checked the draft against the controller before inserting it. It trimmed two duplicate checks from that draft.
+
+**What needed care**
+
+- It made one change that wasn't asked for: adding `reporter: ''` to the page's `DEFAULTS`. That change was correct and necessary, because the page only reads the URL parameters listed there, and Code0 explained it.
+- The "asks first" mode and its offers ("Should I add the test and then commit?") kept commits in my hands.
+- Sign-in needed a second attempt: the first try timed out while the Frigga account was being created.
 
 ## 9. Specific Tasks Where Code0 Was Used
 
-_TODO (Aditya): 3–5 entries from [CODE0_LOG.md](./CODE0_LOG.md), each with: the task, how Code0 helped, what you verified independently, and the outcome._
+| #   | Task                                                                                                           | How Code0 helped                                                                                                                                                                                                                 | Independent verification                                                                                                         | Outcome                                                                                                                |
+| --- | -------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 1   | **Understand** the `PATCH /api/incidents/:id/status` flow and why `findOneAndUpdate` filters on the old status | Traced 5 stages with file:line links (routing → `requireAuth` → Zod validation → `changeStatus` → error handler), explained compare-and-swap with two race examples, pointed to the existing concurrency test, and listed 3 gaps | Checked each reference against the code; the concurrency test (`[200, 409]`) passes                                              | Explanation kept; "only status is guarded" noted as a known limitation ([screenshot](docs/code0/task1-understand.png)) |
+| 2   | **Test:** a resolved incident can be reopened and the reopen appears on the timeline                           | Added to the existing `workflow.test.js` instead of creating a file; Alice resolves and Bob reopens, so a reopen credited to the wrong user would fail the test                                                                  | `workflow.test.js` 20/20, server lint clean                                                                                      | Kept as written ([screenshot](docs/code0/task2-test.png))                                                              |
+| 3   | **Feature:** "Reported by me" filter (`reporter=me`) across validator, controller and UI                       | 4 edits copying the existing `assignee=me` pattern, including the necessary `DEFAULTS` entry. On follow-up it added 3 API tests: per-user results, combined with `assignee=me`, and bad values rejected                          | Server 63/63, client 28/28, build OK; in the browser, ticking the box sets `?reporter=me` and the list goes from 10 to Alice's 3 | Kept ([screenshot](docs/code0/task3-feature.png), [tests](docs/code0/task3b-feature-test.png))                         |
+| 4   | **Refactor:** move `DeleteButton` out of `IncidentDetailPage.jsx`                                              | Moved it unchanged to `components/DeleteButton.jsx` with a named export to match the other components, and removed the three imports only it used                                                                                | Client 28/28, lint, build; the e2e "delete with inline confirmation" step passes, covering the gap Code0 pointed out             | Kept ([screenshot](docs/code0/task4-refactor.png))                                                                     |
 
 ## Testing
 
-| Suite                            | Tool             | What it covers                                                                                                                                                                             |
-| -------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `server/tests/app.test.js`       | Jest + Supertest | health, JSON 404, malformed JSON, security headers                                                                                                                                         |
-| `server/tests/auth.test.js`      |                  | hashing, duplicate email (case-insensitive), field errors, mass-assignment ignored, same 401 for unknown email/wrong password, missing / malformed / expired / forged tokens, deleted user |
-| `server/tests/incidents.test.js` |                  | create (spoofed reporter/status ignored), validation, unknown assignee, per-user permissions, 404 vs 400 ids, filters, regex-safe search, sort, pagination, edit/delete permissions        |
-| `server/tests/workflow.test.js`  |                  | every allowed/blocked transition (unit), postmortem rule, reopen, timeline entries, **concurrent status change → exactly one 200 and one 409**, comments                                   |
-| `server/tests/stats.test.js`     |                  | zero state, counts, MTTR with controlled timestamps, users list hides passwords                                                                                                            |
-| `client/src/**/*.test.js(x)`     | Vitest + RTL     | formatters, validation, IncidentForm (client + server errors), StatusActions (postmortem rule, server error), Login flow                                                                   |
-| `e2e/smoke.mjs`                  | Playwright       | 17 checks through the real UI: redirect-to-login, login errors, filters + URL + back button, create → investigate → comment → resolve, permissions, edit, delete, 404s, mobile, logout     |
+| Suite                            | Tool             | What it covers                                                                                                                                                                                                                              |
+| -------------------------------- | ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `server/tests/app.test.js`       | Jest + Supertest | health, JSON 404, malformed JSON, security headers                                                                                                                                                                                          |
+| `server/tests/auth.test.js`      |                  | hashing, duplicate email (case-insensitive), field errors, mass-assignment ignored, same 401 for unknown email/wrong password, missing / malformed / expired / forged tokens, deleted user                                                  |
+| `server/tests/incidents.test.js` |                  | create (spoofed reporter/status ignored), validation, unknown assignee, per-user permissions, 404 vs 400 ids, filters (incl. reporter=me alone and combined with assignee=me), regex-safe search, sort, pagination, edit/delete permissions |
+| `server/tests/workflow.test.js`  |                  | every allowed/blocked transition (unit), postmortem rule, reopen (and its timeline entry), timeline entries, **concurrent status change → exactly one 200 and one 409**, comments                                                           |
+| `server/tests/stats.test.js`     |                  | zero state, counts, MTTR with controlled timestamps, users list hides passwords                                                                                                                                                             |
+| `client/src/**/*.test.js(x)`     | Vitest + RTL     | formatters, validation, IncidentForm (client + server errors), StatusActions (postmortem rule, server error), Login flow                                                                                                                    |
+| `e2e/smoke.mjs`                  | Playwright       | 17 checks through the real UI: redirect-to-login, login errors, filters + URL + back button, create → investigate → comment → resolve, permissions, edit, delete, 404s, mobile, logout                                                      |
 
 API tests run against a throwaway in-memory MongoDB (`mongodb-memory-server`), so they need no setup and never touch real data.
 
@@ -255,6 +274,7 @@ API tests run against a throwaway in-memory MongoDB (`mongodb-memory-server`), s
 - **Single workspace.** Every signed-in user sees all incidents; there are no teams, organisations or admin roles.
 - **Token in `localStorage`.** Simple for a SPA, but readable by injected scripts (XSS). Production would use an httpOnly cookie, refresh tokens and server-side revocation.
 - **No transaction between a status change and its timeline entry.** If the second write fails, the status changes without a timeline record. Fix: MongoDB transactions (requires a replica set, which Atlas provides).
+- **Only `status` is guarded by the conditional write.** The permission check uses the incident as first read, so an assignee change between that read and the write isn't caught (found by Code0, task 1). Fix: add `assignee` to the filter, or use a version field.
 - **No real-time updates.** Other people's changes appear after a refresh (WebSockets or polling would fix this).
 - **Title search uses a case-insensitive regex.** Fine at this scale, but not index-backed; larger datasets would use a text index or Atlas Search.
 - **Workflow constants are duplicated** in client and server (the server stays authoritative and re-validates).
