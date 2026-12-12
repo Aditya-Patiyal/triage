@@ -69,6 +69,7 @@ export const listIncidentsQuerySchema = z.object({
   service: optionalQuery(z.string().trim().toLowerCase().max(50)),
   q: optionalQuery(z.string().trim().max(100)),
   assignee: optionalQuery(z.union([z.literal('me'), objectId])),
+  reporter: optionalQuery(z.literal('me', 'Reporter filter only supports "me"')),
   sort: optionalQuery(z.enum(['newest', 'oldest', 'severity'])).default('newest'),
   page: optionalQuery(z.coerce.number().int().min(1)).default(1),
   limit: optionalQuery(z.coerce.number().int().min(1).max(50)).default(10),

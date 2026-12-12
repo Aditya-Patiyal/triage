@@ -2,7 +2,7 @@ import request from 'supertest';
 import { createApp } from '../src/app.js';
 import { IncidentUpdate } from '../src/models/IncidentUpdate.js';
 import { connectTestDB, clearTestDB, closeTestDB } from './helpers/db.js';
-import { registerUser, auth, createIncident, validIncident } from './helpers/factory.js';
+import { registerUser, auth, createIncident, validIncident, POSTMORTEM } from './helpers/factory.js';
 
 const app = createApp();
 
@@ -161,6 +161,83 @@ describe('GET /api/incidents (list, filter, search, paginate)', () => {
     const res = await list({ assignee: 'me' }, bob);
     expect(res.body.data).toHaveLength(1);
     expect(res.body.data[0].assignee.name).toBe('Bob');
+  });
+
+  it('filters to incidents reported by the current user, from each side', async () => {
+    const bobOwn = await createIncident(app, bob.token, {
+      title: 'Search results empty',
+      service: 'search',
+      assignee: alice.user.id,
+    });
+    await createIncident(app, bob.token, { title: 'Cache hit rate dropped', service: 'cache' });
+    // A resolved incident must still be listed: there is no default status filter on the API.
+    const resolved = await request(app)
+      .patch(`/api/incidents/${bobOwn.id}/status`)
+      .set(auth(bob.token))
+      .send({ status: 'resolved', postmortem: POSTMORTEM });
+    expect(resolved.status).toBe(200);
+
+    const asAlice = await list({ reporter: 'me' });
+    expect(asAlice.status).toBe(200);
+    expect(asAlice.body.meta.total).toBe(3);
+    expect(asAlice.body.data.every((i) => i.reporter.id === alice.user.id)).toBe(true);
+    expect(asAlice.body.data.map((i) => i.title).sort()).toEqual([
+      'Database CPU at 100%',
+      'Login page slow',
+      'Typo on (pricing) page',
+    ]);
+
+    const asBob = await list({ reporter: 'me' }, bob);
+    expect(asBob.body.meta.total).toBe(2);
+    expect(asBob.body.data.every((i) => i.reporter.id === bob.user.id)).toBe(true);
+    expect(asBob.body.data.map((i) => i.title).sort()).toEqual([
+      'Cache hit rate dropped',
+      'Search results empty',
+    ]);
+
+    const asCarol = await list({ reporter: 'me' }, carol);
+    expect(asCarol.status).toBe(200);
+    expect(asCarol.body.data).toHaveLength(0);
+    expect(asCarol.body.meta.total).toBe(0);
+  });
+
+  it('combines reporter=me with assignee=me as an intersection', async () => {
+    await createIncident(app, bob.token, {
+      title: 'Bob found and owns this',
+      service: 'queue',
+      assignee: bob.user.id,
+    });
+    await createIncident(app, bob.token, {
+      title: 'Bob found, Alice owns',
+      service: 'queue',
+      assignee: alice.user.id,
+    });
+
+    // Each filter alone matches 2 for Bob; together only the self-assigned one.
+    expect((await list({ reporter: 'me' }, bob)).body.meta.total).toBe(2);
+    expect((await list({ assignee: 'me' }, bob)).body.meta.total).toBe(2);
+
+    const both = await list({ reporter: 'me', assignee: 'me' }, bob);
+    expect(both.status).toBe(200);
+    expect(both.body.meta.total).toBe(1);
+    expect(both.body.data[0]).toMatchObject({
+      title: 'Bob found and owns this',
+      reporter: { id: bob.user.id },
+      assignee: { id: bob.user.id },
+    });
+
+    // Alice reports 3 and is assigned 1, but none is both.
+    expect((await list({ reporter: 'me', assignee: 'me' })).body.meta.total).toBe(0);
+  });
+
+  it('rejects a reporter filter other than "me"', async () => {
+    for (const reporter of ['bob', alice.user.id, 'ME']) {
+      const res = await list({ reporter });
+      expect(res.status).toBe(400);
+      expect(res.body.error.details).toEqual([
+        { field: 'reporter', message: 'Reporter filter only supports "me"' },
+      ]);
+    }
   });
 
   it('sorts by severity (most severe first)', async () => {

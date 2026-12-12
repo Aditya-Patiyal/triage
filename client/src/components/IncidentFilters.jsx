@@ -84,6 +84,14 @@ export function IncidentFilters({ filters, onChange }) {
         />
         Assigned to me
       </label>
+      <label className="checkbox">
+        <input
+          type="checkbox"
+          checked={filters.reporter === 'me'}
+          onChange={(e) => onChange({ reporter: e.target.checked ? 'me' : '' })}
+        />
+        Reported by me
+      </label>
     </div>
   );
 }

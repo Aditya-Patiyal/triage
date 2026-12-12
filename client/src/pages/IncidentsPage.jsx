@@ -13,6 +13,7 @@ const DEFAULTS = {
   service: '',
   q: '',
   assignee: '',
+  reporter: '',
   sort: 'newest',
 };
 const PAGE_SIZE = 10;

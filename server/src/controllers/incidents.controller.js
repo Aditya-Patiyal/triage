@@ -45,7 +45,7 @@ async function assertAssigneeExists(assigneeId) {
 /* ---------------------------- handlers ----------------------------- */
 
 export async function listIncidents(req, res) {
-  const { status, severity, service, q, assignee, sort, page, limit } = req.valid.query;
+  const { status, severity, service, q, assignee, reporter, sort, page, limit } = req.valid.query;
 
   const filter = {};
   if (status === 'active') filter.status = { $ne: 'resolved' };
@@ -54,6 +54,7 @@ export async function listIncidents(req, res) {
   if (service) filter.service = service;
   if (q) filter.title = { $regex: escapeRegex(q), $options: 'i' };
   if (assignee) filter.assignee = assignee === 'me' ? req.user._id : assignee;
+  if (reporter === 'me') filter.reporter = req.user._id;
 
   const [items, total] = await Promise.all([
     Incident.find(filter)
