@@ -1,61 +1,15 @@
-import { useState } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
 import * as incidentsApi from '../api/incidents.js';
-import { getErrorMessage } from '../api/client.js';
 import { useAsync } from '../hooks/useAsync.js';
 import { Person } from '../components/Avatar.jsx';
 import { SeverityBadge, StatusBadge } from '../components/Badges.jsx';
-import { Alert, ErrorState, Spinner } from '../components/Feedback.jsx';
+import { DeleteButton } from '../components/DeleteButton.jsx';
+import { ErrorState, Spinner } from '../components/Feedback.jsx';
 import { StatusActions } from '../components/StatusActions.jsx';
 import { Timeline } from '../components/Timeline.jsx';
 import { SEVERITY_LABELS } from '../utils/constants.js';
 import { formatDateTime, formatDuration, minutesBetween } from '../utils/format.js';
 import { NotFoundPage } from './NotFoundPage.jsx';
-
-function DeleteButton({ onDelete }) {
-  const [confirming, setConfirming] = useState(false);
-  const [deleting, setDeleting] = useState(false);
-  const [error, setError] = useState('');
-
-  async function handleDelete() {
-    setDeleting(true);
-    try {
-      await onDelete();
-    } catch (err) {
-      setError(getErrorMessage(err));
-      setDeleting(false);
-    }
-  }
-
-  if (!confirming) {
-    return (
-      <button
-        type="button"
-        className="btn btn-ghost btn-danger-text"
-        onClick={() => setConfirming(true)}
-      >
-        Delete
-      </button>
-    );
-  }
-  return (
-    <div className="confirm-inline">
-      <Alert>{error}</Alert>
-      <span>Delete this incident and its timeline?</span>
-      <button
-        type="button"
-        className="btn btn-ghost"
-        onClick={() => setConfirming(false)}
-        disabled={deleting}
-      >
-        Cancel
-      </button>
-      <button type="button" className="btn btn-danger" onClick={handleDelete} disabled={deleting}>
-        {deleting ? 'Deleting…' : 'Yes, delete'}
-      </button>
-    </div>
-  );
-}
 
 export function IncidentDetailPage() {
   const { id } = useParams();
