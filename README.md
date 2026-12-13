@@ -5,7 +5,7 @@
 > incident a single record with an enforced status workflow, a timeline of updates and a required
 > postmortem, plus a dashboard with mean time to resolve.
 
-**Live demo:** _add link after deploy_ · **API health:** _add link after deploy_
+**Live demo:** https://triage-mauve-five.vercel.app · **API health:** https://triage-api-57az.onrender.com/api/health
 **Demo login:** `alice@example.com` / `password123` (also `bob@`, `carol@`, `dev@example.com`)
 
 ![Dashboard](docs/screenshots/dashboard.png)
